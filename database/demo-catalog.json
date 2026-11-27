@@ -1,0 +1,220 @@
+{
+  "categories": [
+    {
+      "id": "offers",
+      "name": "Top Offers",
+      "image": 2,
+      "brand": "FreshBasket",
+      "position": 0
+    },
+    {
+      "id": "value-packs",
+      "name": "Value Packs",
+      "image": 3,
+      "brand": "Everyday Pantry",
+      "position": 1
+    },
+    {
+      "id": "produce",
+      "name": "Fruits & Vegetables",
+      "image": 4,
+      "brand": "Green Harvest",
+      "position": 2
+    },
+    {
+      "id": "dairy",
+      "name": "Dairy & Eggs",
+      "image": 5,
+      "brand": "Meadow Farms",
+      "position": 3
+    },
+    {
+      "id": "meat",
+      "name": "Meat & Seafood",
+      "image": 6,
+      "brand": "Coast & Farm",
+      "position": 4
+    },
+    {
+      "id": "pantry",
+      "name": "Pantry Essentials",
+      "image": 7,
+      "brand": "Everyday Pantry",
+      "position": 5
+    },
+    {
+      "id": "breakfast",
+      "name": "Breakfast & Cereal",
+      "image": 8,
+      "brand": "Morning Table",
+      "position": 6
+    },
+    {
+      "id": "electronics",
+      "name": "Electronics",
+      "image": 9,
+      "brand": "Northline",
+      "position": 7
+    },
+    {
+      "id": "bakery",
+      "name": "Bakery & Deli",
+      "image": 10,
+      "brand": "Market Oven",
+      "position": 8
+    },
+    {
+      "id": "drinks",
+      "name": "Drinks & Water",
+      "image": 11,
+      "brand": "Citrus House",
+      "position": 9
+    }
+  ],
+  "products": [
+    {
+      "id": "farm-vegetables",
+      "name": "Farm Fresh Vegetable Basket",
+      "category": "produce",
+      "price": 199,
+      "mrp": 249,
+      "size": "1 kg",
+      "stock": 30,
+      "image": 4,
+      "active": true,
+      "position": 0
+    },
+    {
+      "id": "farm-dairy",
+      "name": "Fresh Milk & Eggs Combo",
+      "category": "dairy",
+      "price": 149,
+      "mrp": 179,
+      "size": "1 L + 6 eggs",
+      "stock": 18,
+      "image": 5,
+      "active": true,
+      "position": 1
+    },
+    {
+      "id": "seafood-combo",
+      "name": "Chicken & Seafood Combo",
+      "category": "meat",
+      "price": 349,
+      "mrp": 399,
+      "size": "750 g",
+      "stock": 10,
+      "image": 6,
+      "active": true,
+      "position": 2
+    },
+    {
+      "id": "pantry-staples",
+      "name": "Everyday Pantry Staples",
+      "category": "pantry",
+      "price": 399,
+      "mrp": 499,
+      "size": "3-pack",
+      "stock": 24,
+      "image": 7,
+      "active": true,
+      "position": 3
+    },
+    {
+      "id": "breakfast-bundle",
+      "name": "Oats, Honey & Berries Bundle",
+      "category": "breakfast",
+      "price": 299,
+      "mrp": 349,
+      "size": "3-pack",
+      "stock": 20,
+      "image": 8,
+      "active": true,
+      "position": 4
+    },
+    {
+      "id": "wireless-headphones",
+      "name": "Wireless Headphones",
+      "category": "electronics",
+      "price": 1099,
+      "mrp": 1499,
+      "size": "1 unit",
+      "stock": 12,
+      "image": 9,
+      "active": true,
+      "position": 5
+    },
+    {
+      "id": "artisan-bread",
+      "name": "Artisan Bread & Olives",
+      "category": "bakery",
+      "price": 229,
+      "mrp": 279,
+      "size": "500 g",
+      "stock": 14,
+      "image": 10,
+      "active": true,
+      "position": 6
+    },
+    {
+      "id": "citrus-drinks",
+      "name": "Citrus Refreshment Pack",
+      "category": "drinks",
+      "price": 129,
+      "mrp": 149,
+      "size": "4 bottles",
+      "stock": 32,
+      "image": 11,
+      "active": true,
+      "position": 7
+    },
+    {
+      "id": "pantry-value-pack",
+      "name": "Family Pantry Value Pack",
+      "category": "value-packs",
+      "price": 599,
+      "mrp": 699,
+      "size": "Family pack",
+      "stock": 16,
+      "image": 3,
+      "active": true,
+      "position": 8
+    },
+    {
+      "id": "organic-basmati-rice",
+      "name": "Organic Basmati Rice",
+      "category": "pantry",
+      "price": 249,
+      "mrp": 289,
+      "size": "1 kg",
+      "stock": 24,
+      "image": 7,
+      "active": true,
+      "position": 9
+    },
+    {
+      "id": "organic-rolled-oats",
+      "name": "Organic Rolled Oats",
+      "category": "breakfast",
+      "price": 179,
+      "mrp": 199,
+      "size": "500 g",
+      "stock": 18,
+      "image": 8,
+      "active": true,
+      "position": 10
+    },
+    {
+      "id": "organic-green-moong",
+      "name": "Organic Green Moong",
+      "category": "pantry",
+      "price": 129,
+      "mrp": 149,
+      "size": "500 g",
+      "stock": 20,
+      "image": 7,
+      "active": true,
+      "position": 11
+    }
+  ]
+}
