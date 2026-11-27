@@ -1,15 +1,17 @@
-import { requireRole } from "./account-router.js";
-import { Router, json } from "express";
+import type { RequestHandler } from "express";
 import { z } from "zod";
-import { database } from "./db.js";
+import { database } from "../db.js";
 
 const slug = z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
 const webImage = (value: string) =>
   (/^\/(?![\/\\])/.test(value) && !value.includes("\\")) ||
   (/^https?:\/\//i.test(value) && URL.canParse(value));
+
 const image = z.string().max(1_398_200).refine((value) => !value ||
   (value.length <= 2048 && webImage(value)) ||
   /^data:image\/(?:jpeg|png|webp|avif|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value));
+
 const fields = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(1000),
@@ -20,13 +22,12 @@ const fields = z.object({
   showOnHome: z.boolean(),
   active: z.boolean(),
 });
+
 const columns = `id, name, image, brand, position, description, active,
   COALESCE(image_url, '/store/tile-' || image || '.jpg') AS "imageUrl",
   banner_url AS "bannerUrl", show_on_home AS "showOnHome", show_in_header AS "showInHeader"`;
 
-export const categoryRouter = Router();
-
-categoryRouter.get("/categories", async (_req, res) => {
+export const listCategories: RequestHandler = async (_req, res) => {
   const { rows } = await database().query(
     `SELECT ${columns}, id IN (
        SELECT id FROM categories WHERE active AND show_in_header
@@ -35,33 +36,31 @@ categoryRouter.get("/categories", async (_req, res) => {
      FROM categories WHERE active ORDER BY position, id`,
   );
   res.json({ success: true, data: rows });
-});
+};
 
-categoryRouter.get("/categories/home", async (_req, res) => {
+export const listHomeCategories: RequestHandler = async (_req, res) => {
   const { rows } = await database().query(
     `SELECT ${columns} FROM categories WHERE active AND show_on_home ORDER BY position, id`,
   );
   res.set("Cache-Control", "no-store");
   res.json({ success: true, data: rows });
-});
+};
 
-categoryRouter.use("/admin/categories", requireRole("admin"), json({ limit: "3mb" }));
-
-categoryRouter.get("/admin/categories", async (_req, res) => {
+export const listAdminCategories: RequestHandler = async (_req, res) => {
   const db = database();
   const [categories, settings] = await Promise.all([
     db.query(`SELECT ${columns} FROM categories WHERE NOT archived ORDER BY position, id`),
     db.query<{ headerLimit: number | null }>('SELECT header_category_limit AS "headerLimit" FROM storefront_settings WHERE id'),
   ]);
   res.json({ success: true, data: categories.rows, headerLimit: settings.rows[0]?.headerLimit ?? null });
-});
+};
 
 const headerSettings = z.object({
   limit: z.number().int().min(0).max(999).nullable(),
   categoryIds: z.array(slug).max(10000),
 });
 
-categoryRouter.put("/admin/categories/header-settings", async (req, res) => {
+export const updateHeaderSettings: RequestHandler = async (req, res) => {
   const result = headerSettings.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ success: false, message: "Check the header link limit and selected categories." });
@@ -87,9 +86,9 @@ categoryRouter.put("/admin/categories/header-settings", async (req, res) => {
   } finally {
     client.release();
   }
-});
+};
 
-categoryRouter.post("/admin/categories", async (req, res) => {
+export const createCategory: RequestHandler = async (req, res) => {
   const entry = fields.extend({ id: slug }).safeParse(req.body);
   if (!entry.success) {
     res.status(400).json({ success: false, message: "Check the category fields. The slug must use lowercase letters, numbers and hyphens." });
@@ -106,9 +105,9 @@ categoryRouter.post("/admin/categories", async (req, res) => {
     return;
   }
   res.status(201).json({ success: true, data: rows[0] });
-});
+};
 
-categoryRouter.put("/admin/categories/:id", async (req, res) => {
+export const updateCategory: RequestHandler = async (req, res) => {
   const id = slug.safeParse(req.params.id);
   const entry = fields.safeParse(req.body);
   if (!id.success || !entry.success) {
@@ -126,9 +125,9 @@ categoryRouter.put("/admin/categories/:id", async (req, res) => {
     return;
   }
   res.json({ success: true, data: rows[0] });
-});
+};
 
-categoryRouter.delete("/admin/categories/:id", async (req, res) => {
+export const deleteCategory: RequestHandler = async (req, res) => {
   const id = slug.safeParse(req.params.id);
   if (!id.success) {
     res.status(400).json({ success: false, message: "Invalid category." });
@@ -152,4 +151,4 @@ categoryRouter.delete("/admin/categories/:id", async (req, res) => {
     }
     throw error;
   }
-});
+};

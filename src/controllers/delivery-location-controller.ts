@@ -1,7 +1,5 @@
-import { Router } from "express";
+import type { RequestHandler } from "express";
 import { z } from "zod";
-
-export const deliveryLocationRouter = Router();
 
 const coordinates = z.object({
   lat: z.number().min(-90).max(90),
@@ -13,7 +11,7 @@ type GeoapifyAddress = Partial<Record<
   string
 >>;
 
-deliveryLocationRouter.post("/delivery-location/reverse", async (req, res) => {
+export const reverseDeliveryLocation: RequestHandler = async (req, res) => {
   res.set("Cache-Control", "no-store");
   const point = coordinates.safeParse(req.body);
   if (!point.success) {
@@ -49,4 +47,4 @@ deliveryLocationRouter.post("/delivery-location/reverse", async (req, res) => {
   } catch {
     return res.status(502).json({ success: false, message: "Address lookup is unavailable." });
   }
-});
+};

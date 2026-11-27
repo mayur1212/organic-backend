@@ -1,14 +1,12 @@
+import type { RequestHandler } from "express";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { Router, raw } from "express";
 import type { PoolClient } from "pg";
-import { requireRole } from "./account-router.js";
 import { z } from "zod";
-import { database } from "./db.js";
-
-export const orderRouter = Router();
-export const razorpayWebhook = Router();
+import { database } from "../db.js";
+import { OrderError } from "../middleware/error-handler.js";
 
 const cartItem = z.object({ id: z.string().min(1).max(150), quantity: z.number().int().min(1).max(1000) });
+
 const input = z.object({
   key: z.uuid(),
   name: z.string().trim().min(1).max(150),
@@ -21,6 +19,7 @@ const input = z.object({
   expectedAmount: z.number().int().min(0).max(2147483647),
   items: z.array(cartItem).min(1).max(100).refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
 });
+
 const gatewayPayment = z.object({
   id: z.string().regex(/^pay_[A-Za-z0-9]+$/),
   order_id: z.string(),
@@ -31,6 +30,7 @@ const gatewayPayment = z.object({
 });
 
 type Item = z.infer<typeof cartItem> & { name: string; unitPrice: number };
+
 type Order = {
   id: string; customer_id: string | null; customer_name: string | null; stock_reserved: boolean; request_hash: string; phone: string; address: string; items: Item[];
   subtotal: number; shipping: number; discount: number; amount: number; status: string;
@@ -38,10 +38,6 @@ type Order = {
   gateway_payment_id: string | null; gateway_method: string | null;
   paid_at: Date | null; created_at: Date;
 };
-
-class OrderError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
-}
 
 function publicOrder(order: Order) {
   return {
@@ -151,14 +147,7 @@ async function recordPayment(payment: z.infer<typeof gatewayPayment>) {
   });
 }
 
-orderRouter.use((_req, res, next) => {
-  res.set("Cache-Control", "no-store");
-  next();
-});
-
-orderRouter.use("/orders", requireRole("customer"));
-
-orderRouter.post("/orders", async (req, res) => {
+export const createOrder: RequestHandler = async (req, res) => {
   const parsed = input.safeParse(req.body);
   if (!parsed.success) throw new OrderError(400, "Check your delivery details and cart quantities.");
   const data = parsed.data;
@@ -211,16 +200,16 @@ orderRouter.post("/orders", async (req, res) => {
     ? { key: credentials().keyId, order_id: order.gateway_order_id, amount: order.amount, currency: "INR" }
     : null;
   res.json({ success: true, order: publicOrder(order), checkout });
-});
+};
 
-orderRouter.get("/orders/status", async (_req, res) => {
+export const listCustomerOrders: RequestHandler = async (_req, res) => {
   const { rows } = await database().query<Order>(
     "SELECT * FROM store_orders WHERE customer_id = $1 ORDER BY created_at DESC, id DESC", [res.locals.account.id],
   );
   res.json({ success: true, orders: rows.map(publicOrder) });
-});
+};
 
-orderRouter.post("/orders/resume", async (req, res) => {
+export const resumePayment: RequestHandler = async (req, res) => {
   const parsed = z.object({ id: z.uuid() }).safeParse(req.body);
   if (!parsed.success) throw new OrderError(400, "Invalid order lookup.");
   const { rows: [order] } = await database().query<Order & { access_key: string }>(
@@ -230,9 +219,9 @@ orderRouter.post("/orders/resume", async (req, res) => {
   res.json({ success: true, order: publicOrder(order), checkout: {
     key: credentials().keyId, order_id: order.gateway_order_id, amount: order.amount, currency: "INR",
   }, accessKey: order.access_key });
-});
+};
 
-orderRouter.post("/orders/reconcile", async (req, res) => {
+export const reconcilePayment: RequestHandler = async (req, res) => {
   const parsed = z.object({ id: z.uuid() }).safeParse(req.body);
   if (!parsed.success) throw new OrderError(400, "Invalid order lookup.");
   const { rows: [order] } = await database().query<Order>(
@@ -250,9 +239,9 @@ orderRouter.post("/orders/reconcile", async (req, res) => {
   );
   const updated = captured ? await recordPayment(captured) : null;
   res.json({ success: true, order: publicOrder(updated ?? order) });
-});
+};
 
-orderRouter.post("/orders/verify", async (req, res) => {
+export const verifyPayment: RequestHandler = async (req, res) => {
   const parsed = z.object({
     key: z.uuid(),
     razorpay_order_id: z.string(),
@@ -275,9 +264,9 @@ orderRouter.post("/orders/verify", async (req, res) => {
   }
   const updated = await recordPayment(payment.data);
   res.json({ success: true, order: publicOrder(updated ?? order) });
-});
+};
 
-razorpayWebhook.post("/payments/razorpay/webhook", raw({ type: "application/json", limit: "100kb" }), async (req, res) => {
+export const receivePaymentWebhook: RequestHandler = async (req, res) => {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret) throw new OrderError(503, "Webhook is unavailable.");
   if (!Buffer.isBuffer(req.body) || !signatureMatches(secret, req.body, req.get("x-razorpay-signature") ?? "")) {
@@ -290,16 +279,14 @@ razorpayWebhook.post("/payments/razorpay/webhook", raw({ type: "application/json
     await recordPayment(payment.data);
   }
   res.json({ success: true });
-});
+};
 
-orderRouter.use("/admin/orders", requireRole("admin"));
-
-orderRouter.get("/admin/orders", async (_req, res) => {
+export const listAdminOrders: RequestHandler = async (_req, res) => {
   const { rows } = await database().query<Order>("SELECT * FROM store_orders ORDER BY created_at DESC, id DESC");
   res.json({ success: true, orders: rows.map(publicOrder) });
-});
+};
 
-orderRouter.put("/admin/orders", async (req, res) => {
+export const updateOrder: RequestHandler = async (req, res) => {
   const parsed = z.object({
     id: z.uuid(),
     status: z.enum(["Paid", "Shipped", "Delivered", "Cancelled"]),
@@ -328,8 +315,4 @@ orderRouter.put("/admin/orders", async (req, res) => {
     return updated!;
   });
   res.json({ success: true, order: publicOrder(order) });
-});
-
-export function handleOrderError(error: unknown): OrderError | undefined {
-  return error instanceof OrderError ? error : undefined;
-}
+};

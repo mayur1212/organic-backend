@@ -1,16 +1,9 @@
+import type { RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
-import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
-import { database } from "./db.js";
-import { requireRole } from "./account-router.js";
+import { database } from "../db.js";
 
-export const leadRouter = Router();
-
-leadRouter.post("/enquiries", rateLimit({
-  windowMs: 15 * 60 * 1000, limit: 30,
-  message: { success: false, message: "Too many enquiries. Try again later." },
-}), async (req, res) => {
+export const createEnquiry: RequestHandler = async (req, res) => {
   const input = z.object({
     name: z.string().trim().min(1).max(100), phone: z.string().regex(/^[6-9]\d{9}$/),
     email: z.email().max(254), productId: z.string().min(1).max(100),
@@ -26,10 +19,9 @@ leadRouter.post("/enquiries", rateLimit({
   );
   if (!result.rowCount) return res.status(400).json({ success: false, message: "Choose a published product." });
   res.status(201).json({ success: true });
-});
+};
 
-leadRouter.use("/admin/leads", requireRole("admin", "sales"));
-leadRouter.get("/admin/leads", async (_req, res) => {
+export const listLeads: RequestHandler = async (_req, res) => {
   const { rows } = await database().query(
     `SELECT l.id,l.name,l.phone,l.email,l.product_name AS "product",l.quantity,l.message,l.status,
             l.follow_up_date::text AS "followUpDate",l.created_at AS "createdAt",
@@ -39,9 +31,9 @@ leadRouter.get("/admin/leads", async (_req, res) => {
      FROM leads l ORDER BY l.created_at DESC,l.id`,
   );
   res.json({ success: true, leads: rows });
-});
+};
 
-leadRouter.put("/admin/leads", async (req, res) => {
+export const updateLead: RequestHandler = async (req, res) => {
   const input = z.object({
     id: z.uuid(), status: z.enum(["New", "Contacted", "Converted", "Lost"]),
     followUpDate: z.iso.date().nullable(), note: z.string().trim().max(2000),
@@ -62,9 +54,9 @@ leadRouter.put("/admin/leads", async (req, res) => {
   );
   if (!result.rowCount) return res.status(409).json({ success: false, message: "This lead changed or cannot move to that status. Reload the leads list." });
   res.json({ success: true });
-});
+};
 
-leadRouter.get("/admin/summary", requireRole("admin"), async (_req, res) => {
+export const getDashboardSummary: RequestHandler = async (_req, res) => {
   const { rows: [summary] } = await database().query(
     `SELECT
       (SELECT count(*)::int FROM store_orders WHERE (created_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date) AS "ordersToday",
@@ -74,4 +66,4 @@ leadRouter.get("/admin/summary", requireRole("admin"), async (_req, res) => {
       (SELECT count(*)::int FROM products p JOIN categories c ON c.id=p.category WHERE p.active AND c.active) AS "publishedProducts"`,
   );
   res.json({ success: true, summary });
-});
+};

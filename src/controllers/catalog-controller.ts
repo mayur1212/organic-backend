@@ -1,8 +1,9 @@
-import { Router } from "express";
+import type { RequestHandler } from "express";
 import { z } from "zod";
-import { database } from "./db.js";
+import { database } from "../db.js";
 
 const slug = z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
 const integerParam = (max: number) =>
   z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.number().int().max(max));
 
@@ -16,9 +17,7 @@ const productQuery = z.object({
 export const productColumns = `p.id, p.name, p.category, p.price::double precision AS price,
   p.mrp::double precision AS mrp, p.size, p.stock, p.image, p.active, COALESCE(p.image_url, '') AS "imageUrl"`;
 
-export const catalogRouter = Router();
-
-catalogRouter.get("/products", async (req, res) => {
+export const listProducts: RequestHandler = async (req, res) => {
   const result = productQuery.safeParse(req.query);
   if (!result.success) {
     res.status(400).json({
@@ -58,9 +57,9 @@ catalogRouter.get("/products", async (req, res) => {
     data,
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   });
-});
+};
 
-catalogRouter.get("/products/:id", async (req, res) => {
+export const getProduct: RequestHandler = async (req, res) => {
   const id = slug.safeParse(req.params.id);
   if (!id.success) {
     res.status(400).json({ success: false, message: "Invalid product ID" });
@@ -77,4 +76,4 @@ catalogRouter.get("/products/:id", async (req, res) => {
   }
 
   res.json({ success: true, data: product });
-});
+};
