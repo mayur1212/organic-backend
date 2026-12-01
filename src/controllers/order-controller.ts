@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
+import { couponCode, discountForCoupon } from "../coupons.js";
 import { database } from "../db.js";
 import { OrderError } from "../middleware/error-handler.js";
 
@@ -15,7 +16,7 @@ const input = z.object({
   state: z.string().trim().min(1).max(100),
   pin: z.string().regex(/^[1-9]\d{5}$/),
   payment: z.enum(["online", "cod"]),
-  coupon: z.enum(["", "FRESH10"]),
+  coupon: z.union([z.literal(""), couponCode]),
   expectedAmount: z.number().int().min(0).max(2147483647),
   items: z.array(cartItem).min(1).max(100).refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
 });
@@ -40,13 +41,14 @@ type Order = {
 };
 
 function publicOrder(order: Order) {
+  const refundRequired = order.status === "Cancelled" && order.payment_type === "online" && order.amount > 0;
   return {
     customerName: order.customer_name ?? order.address.split(",", 1)[0]?.trim() ?? "",
     id: order.id, date: order.created_at, phone: order.phone, address: order.address,
     items: order.items, subtotal: order.subtotal, shipping: order.shipping,
     discount: order.discount, total: order.amount / 100, status: order.status,
-    paymentStatus: order.paid_at ? (order.status === "Cancelled" && order.payment_type === "online" ? "Refund required" : "Paid") : "Pending",
-    payment: order.payment_type === "cod" ? "Cash on delivery" : "Razorpay",
+    paymentStatus: order.paid_at ? (refundRequired ? "Refund required" : "Paid") : "Pending",
+    payment: order.amount === 0 ? "No payment required" : order.payment_type === "cod" ? "Cash on delivery" : "Razorpay",
     gatewayOrderId: order.gateway_order_id, gatewayPaymentId: order.gateway_payment_id,
     gatewayMethod: order.gateway_method, paidAt: order.paid_at,
   };
@@ -171,15 +173,16 @@ export const createOrder: RequestHandler = async (req, res) => {
       return { ...item, name: product.name, unitPrice: Math.round(Number(product.price) * 100) };
     });
     const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    if (subtotal > 2147483647) throw new OrderError(409, "The cart total is too high.");
     const shipping = subtotal < 49900 ? 4900 : 0;
-    const discount = data.coupon ? Math.round(subtotal / 1000) * 100 : 0;
+    const discount = data.coupon ? await discountForCoupon(client, data.coupon, subtotal) : 0;
     const amount = subtotal + shipping - discount;
-    if (amount !== data.expectedAmount || subtotal > 2147483647) {
-      throw new OrderError(409, "Prices changed. Refresh your cart and review the total.");
+    if (amount !== data.expectedAmount) {
+      throw new OrderError(409, "Prices or discounts changed. Review your updated total and try again.");
     }
     const id = randomUUID();
     let gatewayOrderId: string | null = null;
-    if (data.payment === "online") {
+    if (data.payment === "online" && amount > 0) {
       const response = z.object({ id: z.string().regex(/^order_[A-Za-z0-9]+$/) })
         .safeParse(await razorpay("orders", { amount, currency: "INR", receipt: id }));
       if (!response.success) throw new OrderError(502, "Razorpay could not start checkout. Try again.");
@@ -189,8 +192,9 @@ export const createOrder: RequestHandler = async (req, res) => {
     const address = [...new Set([data.name, ...data.address.split(",").map((part) => part.trim()).filter(Boolean), data.city, data.state, data.pin])].join(", ");
     const { rows: [created] } = await client.query<Order>(
       `INSERT INTO store_orders (id, access_key, request_hash, phone, address, items, subtotal, shipping,
-       discount, amount, status, payment_type, gateway_order_id, customer_id, stock_reserved, customer_name)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Pending',$11,$12,$13,true,$14) RETURNING *`,
+       discount, amount, status, payment_type, gateway_order_id, customer_id, stock_reserved, customer_name, paid_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $10 = 0 THEN 'Paid' ELSE 'Pending' END,
+       $11,$12,$13,true,$14,CASE WHEN $10 = 0 THEN now() END) RETURNING *`,
       [id, data.key, hash, account.phone, address, JSON.stringify(items), subtotal, shipping, discount, amount,
         data.payment, gatewayOrderId, account.id, data.name],
     );

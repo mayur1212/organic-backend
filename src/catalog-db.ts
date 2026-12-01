@@ -38,6 +38,12 @@ try {
       await client.query(customerNameMigration);
       const logoMigration = await readFile(new URL("../database/011_website_logo.sql", import.meta.url), "utf8");
       await client.query(logoMigration);
+      const couponMigration = await readFile(new URL("../database/012_coupons.sql", import.meta.url), "utf8");
+      await client.query(couponMigration);
+      const homepageProductMigration = await readFile(new URL("../database/013_homepage_products.sql", import.meta.url), "utf8");
+      await client.query(homepageProductMigration);
+      const staffAccountMigration = await readFile(new URL("../database/014_staff_accounts.sql", import.meta.url), "utf8");
+      await client.query(staffAccountMigration);
     } else {
       const fixture = await readFile(new URL("../database/demo-catalog.json", import.meta.url), "utf8");
       await client.query(

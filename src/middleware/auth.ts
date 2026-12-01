@@ -17,7 +17,8 @@ export async function accountFor(request: Request) {
   if (!token) return null;
   const { rows: [account] } = await database().query<Account>(
     `SELECT a.id, a.name, a.email, a.phone, a.role FROM account_sessions s
-     JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = $1 AND s.expires_at > now()`,
+     JOIN accounts a ON a.id = s.account_id
+     WHERE s.token_hash = $1 AND s.expires_at > now() AND a.archived_at IS NULL`,
     [hashToken(token)],
   );
   return account ?? null;

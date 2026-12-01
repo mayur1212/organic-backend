@@ -10,7 +10,7 @@ export function database() {
   }
 
   if (!pool) {
-    pool = new Pool({ connectionString });
+    pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
     pool.on("error", (error) => console.error("Idle PostgreSQL connection error", error));
   }
 

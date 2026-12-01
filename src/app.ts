@@ -7,6 +7,8 @@ import { deliveryLocationRouter } from "./routes/delivery-location-routes.js";
 import { websiteRouter } from "./routes/website-routes.js";
 import { orderRouter, razorpayWebhook } from "./routes/order-routes.js";
 import { accountRouter } from "./routes/account-routes.js";
+import { couponRouter } from "./routes/coupon-routes.js";
+import { homepageProductsRouter } from "./routes/homepage-products-routes.js";
 import { leadRouter } from "./routes/lead-routes.js";
 import { handleError } from "./middleware/error-handler.js";
 
@@ -31,6 +33,8 @@ app.use("/api", productAdminRouter);
 app.use("/api", razorpayWebhook);
 app.use(express.json());
 app.use("/api", accountRouter);
+app.use("/api", couponRouter);
+app.use("/api", homepageProductsRouter);
 app.use("/api", leadRouter);
 app.use("/api", orderRouter);
 app.use("/api", deliveryLocationRouter);
