@@ -46,6 +46,8 @@ try {
       await client.query(staffAccountMigration);
       const reviewMigration = await readFile(new URL("../database/015_product_reviews.sql", import.meta.url), "utf8");
       await client.query(reviewMigration);
+      const wishlistMigration = await readFile(new URL("../database/016_wishlist_items.sql", import.meta.url), "utf8");
+      await client.query(wishlistMigration);
     } else {
       const fixture = await readFile(new URL("../database/demo-catalog.json", import.meta.url), "utf8");
       await client.query(

@@ -11,6 +11,7 @@ import { couponRouter } from "./routes/coupon-routes.js";
 import { homepageProductsRouter } from "./routes/homepage-products-routes.js";
 import { leadRouter } from "./routes/lead-routes.js";
 import { reviewRouter } from "./routes/review-routes.js";
+import { wishlistRouter } from "./routes/wishlist-routes.js";
 import { handleError } from "./middleware/error-handler.js";
 
 export const app = express();
@@ -39,6 +40,7 @@ app.use("/api", homepageProductsRouter);
 app.use("/api", leadRouter);
 app.use("/api", orderRouter);
 app.use("/api", reviewRouter);
+app.use("/api", wishlistRouter);
 app.use("/api", deliveryLocationRouter);
 
 app.get("/", (_req, res) => {
